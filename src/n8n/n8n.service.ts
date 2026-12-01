@@ -422,7 +422,7 @@ services:
     image: dockerhub.tino.org/library/nocodb/nocodb:latest
     restart: always
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       NC_DB_TYPE: "pg"
       NC_DATABASE: \${POSTGRES_DB}

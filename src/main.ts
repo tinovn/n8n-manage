@@ -8,8 +8,6 @@ import { IpWhitelistGuard } from './auth/ip-whitelist.guard';
 async function bootstrap() {
   dotenv.config();
   const app = await NestFactory.create(AppModule);
-  const expressApp = app.getHttpAdapter().getInstance();
-  expressApp.set('trust proxy', 1);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

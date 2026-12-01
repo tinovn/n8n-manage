@@ -363,7 +363,7 @@ echo "Chuan bi cai n8n cho domain: $DOMAIN (port agent: $PORT)"
 echo "Cho n8n-agent san sang..."
 AGENT_READY=0
 for i in $(seq 1 30); do
-  if curl -fs -o /dev/null "http://localhost:$PORT/api/n8n/status"; then
+  if curl -fs -o /dev/null -H "tng-api-key: $AGENT_API_KEY" "http://localhost:$PORT/api/n8n/status"; then
     AGENT_READY=1
     echo "n8n-agent da san sang (lan thu $i)."
     break
