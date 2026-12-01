@@ -651,8 +651,10 @@ REDIS_PASSWORD=${randomBytes(24).toString('hex')}`;
       if (!redisPassword) {
         throw new NotFoundException('REDIS_PASSWORD not found in .env file.');
       }
-      const command = `docker compose exec redis redis-cli -a ${redisPassword} INFO`;
-      const { stdout } = await this.shellService.execute(command, this.instancePath);
+      const { stdout } = await this.shellService.run(
+        'docker', ['compose', 'exec', '-e', 'REDISCLI_AUTH', 'redis', 'redis-cli', 'INFO'], this.instancePath,
+        { env: { REDISCLI_AUTH: redisPassword } },
+      );
       const parsedInfo = this.parseRedisInfo(stdout);
       const uptimeInSeconds = parseInt(parsedInfo.server?.uptime_in_seconds ?? '0', 10);
       const days = Math.floor(uptimeInSeconds / 86400);
@@ -765,8 +767,9 @@ REDIS_PASSWORD=${randomBytes(24).toString('hex')}`;
     this.executeInBackground('disable2FA', task.id, async () => {
       await this.checkInstanceExists(true);
       this.logger.log(`Disabling 2FA for user: ${userEmail}`);
-      const command = `docker compose exec -u node n8n n8n mfa:disable --email "${userEmail}"`;
-      const { stdout } = await this.shellService.execute(command, this.instancePath);
+      const { stdout } = await this.shellService.run(
+        'docker', ['compose', 'exec', '-u', 'node', 'n8n', 'n8n', 'mfa:disable', '--email', userEmail], this.instancePath,
+      );
       return {
         message: `Successfully disabled 2FA for ${userEmail}.`,
         log: stdout,
@@ -873,9 +876,7 @@ REDIS_PASSWORD=${randomBytes(24).toString('hex')}`;
     await fs.writeFile(nginxConfigPath, nginxConfigContent);
     this.logger.log(`Nginx config file created at ${nginxConfigPath}`);
     try {
-      await this.shellService.execute(
-        `ln -sf ${nginxConfigPath} /etc/nginx/sites-enabled/${domain}`,
-      );
+      await this.shellService.run('ln', ['-sf', nginxConfigPath, `/etc/nginx/sites-enabled/${domain}`]);
     } catch (e) {
       if (!e.message.includes('File exists')) {
         throw e;
@@ -895,13 +896,11 @@ REDIS_PASSWORD=${randomBytes(24).toString('hex')}`;
     const maxRetries = Number(process.env.CERTBOT_MAX_RETRIES ?? 10);
     const retryDelayMs = Number(process.env.CERTBOT_RETRY_DELAY_MS ?? 30_000);
     // --keep-until-expiring: idempotent giua cac lan retry (khong cap lai neu da co).
-    const certbotCommand =
-      `certbot --nginx -d ${domain} --non-interactive --agree-tos ` +
-      `--keep-until-expiring --redirect -m ${email}`;
+    const certbotArgs = ['--nginx', '-d', domain, '--non-interactive', '--agree-tos', '--keep-until-expiring', '--redirect', '-m', email];
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        await this.shellService.execute(certbotCommand);
+        await this.shellService.run('certbot', certbotArgs);
         this.logger.log(`SSL provisioned for ${domain} (attempt ${attempt}/${maxRetries}).`);
         return;
       } catch (error) {
@@ -1132,8 +1131,7 @@ REDIS_PASSWORD=${randomBytes(24).toString('hex')}`;
 
   async resolveDomainToIp(domain: string): Promise<string> {
     try {
-      const command = `dig +short A ${domain}`;
-      const { stdout } = await this.shellService.execute(command);
+      const { stdout } = await this.shellService.run('dig', ['+short', 'A', domain]);
       const ips = stdout
         .trim()
         .split('\n')
