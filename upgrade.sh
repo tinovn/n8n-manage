@@ -19,16 +19,28 @@ NEW_REPO="https://github.com/tinovn/n8n-manage.git"
 NODE_VERSION="20"
 LOG="/var/log/n8n-agent-upgrade.log"
 
+# Already migrated: APP_DIR is an n8n-manage checkout -> nothing to do.
+if [ -f "$APP_DIR/package.json" ] && git -C "$APP_DIR" remote get-url origin 2>/dev/null | grep -q n8n-manage; then
+  exit 0
+fi
+
 log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" | tee -a "$LOG"
 }
 
-# Auto-relocate: if running from APP_DIR, copy to /tmp and re-exec from there
+# Auto-relocate: if running from APP_DIR, copy to a private dir (0700) and re-exec from there
 SELF="$(realpath "$0")"
 if [[ "$SELF" == "$APP_DIR"* ]]; then
-  cp "$SELF" /tmp/upgrade-n8n-agent.sh
-  exec bash /tmp/upgrade-n8n-agent.sh "$@"
+  WORK_DIR="$(mktemp -d /root/n8n-agent-upgrade.XXXXXX)"
+  cp "$SELF" "$WORK_DIR/upgrade.sh"
+  exec bash "$WORK_DIR/upgrade.sh" "$@"
 fi
+case "$SELF" in
+  /root/n8n-agent-upgrade.*/upgrade.sh) WORK_DIR="$(dirname "$SELF")" ;;
+  *) WORK_DIR="$(mktemp -d /root/n8n-agent-upgrade.XXXXXX)" ;;
+esac
+NEW_DIR="${APP_DIR}.new"
+trap 'rm -rf "$WORK_DIR" "$NEW_DIR"' EXIT
 
 log "=== Starting migration to n8n-manage ==="
 
@@ -70,16 +82,18 @@ fi
 # 2. Backup .env if exists
 ENV_BACKUP=""
 if [ -f "$APP_DIR/.env" ]; then
-  ENV_BACKUP="/tmp/n8n-agent-env-backup"
+  ENV_BACKUP="$WORK_DIR/env-backup"
   cp "$APP_DIR/.env" "$ENV_BACKUP"
   log "Backed up .env to $ENV_BACKUP"
 fi
 
-# 3. Remove old repo and clone new one
-log "Removing old repo and cloning new source..."
+# 3. Clone new source next to the old repo, then swap (a failed clone keeps the old agent)
+log "Cloning new source and replacing old repo..."
 cd /
+rm -rf "$NEW_DIR"
+git clone "$NEW_REPO" "$NEW_DIR" || { log "ERROR: clone failed, keeping old agent"; systemctl start n8n-agent || true; exit 1; }
 rm -rf "$APP_DIR"
-git clone "$NEW_REPO" "$APP_DIR"
+mv "$NEW_DIR" "$APP_DIR"
 cd "$APP_DIR"
 
 # 4. Restore .env

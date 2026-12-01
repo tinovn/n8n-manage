@@ -54,6 +54,7 @@ readonly SERVICE_NAME="n8n-agent-install"
 # minh bang setsid + nohup, chuyen output vao log, va thoat ngay de caller thay exit 0.
 if [[ "${N8N_BOOTSTRAP_DETACHED:-0}" != "1" ]]; then
     mkdir -p "$BOOT_DIR" "$(dirname "$LOG_FILE")"
+    touch "$LOG_FILE" && chmod 600 "$LOG_FILE"
     # Luu script len dia de setsid re-exec (co the dang chay duoi `curl … | bash`,
     # khi do $0 chi la "bash").
     self="${BOOT_DIR}/.bootstrap.sh"
