@@ -126,7 +126,7 @@ export class N8nService {
       await fs.mkdir(this.instancePath, { recursive: true });
       const { composeContent, envContent } = this.createConfigFiles(domain);
       await fs.writeFile(path.join(this.instancePath, 'docker-compose.yml'), composeContent);
-      await fs.writeFile(path.join(this.instancePath, '.env'), envContent);
+      await fs.writeFile(path.join(this.instancePath, '.env'), envContent, { mode: 0o600 });
       await this.shellService.execute('docker compose up -d --build', this.instancePath);
       await this.waitForN8nReady();
       await this.setupNginxAndSSL(domain, email);
@@ -164,7 +164,7 @@ export class N8nService {
       await fs.mkdir(this.instancePath, { recursive: true });
       const { composeContent, envContent } = this.createConfigFiles(domain);
       await fs.writeFile(path.join(this.instancePath, 'docker-compose.yml'), composeContent);
-      await fs.writeFile(path.join(this.instancePath, '.env'), envContent);
+      await fs.writeFile(path.join(this.instancePath, '.env'), envContent, { mode: 0o600 });
       await this.shellService.execute('docker compose up -d --build', this.instancePath);
       await this.waitForN8nReady();
       await this.setupNginxAndSSL(domain, email);
@@ -183,7 +183,7 @@ export class N8nService {
       let envContent = await fs.readFile(envPath, 'utf-8');
 
       envContent = envContent.replace(new RegExp(`^N8N_HOST=.*$`, 'm'), `N8N_HOST=${newDomain}`);
-      await fs.writeFile(envPath, envContent);
+      await fs.writeFile(envPath, envContent, { mode: 0o600 });
       await this.shellService.execute('docker compose down', this.instancePath);
       await this.shellService.execute('docker compose up -d', this.instancePath);
       if (oldDomain) await this.cleanupNginxAndSSL(oldDomain);
@@ -412,7 +412,6 @@ services:
       N8N_TRUST_PROXY: true
     volumes:
       - n8n_data:/home/node/.n8n
-      - /tmp:/tmp
     depends_on:
       postgres:
         condition: service_healthy
@@ -466,7 +465,6 @@ services:
      N8N_ENCRYPTION_KEY: \${N8N_ENCRYPTION_KEY}
     volumes:
      - n8n_data:/home/node/.n8n
-     - /tmp:/tmp
 
 volumes:
   n8n_postgres_data:

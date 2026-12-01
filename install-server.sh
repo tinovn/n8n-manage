@@ -53,6 +53,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 mkdir -p "$(dirname "$LOG_FILE")"
+touch "$LOG_FILE" && chmod 600 "$LOG_FILE"
 log_step() { echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "$STEP_LOG"; }
 # Ghi ra stderr. Duoi systemd one-shot, ExecStart da `>> $LOG_FILE 2>&1` nen moi
 # output (ke ca apt/npm/docker) vao $LOG_FILE — khong tu `tee` de tranh double.

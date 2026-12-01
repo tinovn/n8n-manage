@@ -10,6 +10,9 @@ import { Disable2faDto } from './n8n/dto/disable-2fa.dto';
 import { InstallN8nDto } from './n8n/dto/install-n8n.dto';
 import { ReinstallDto } from './n8n/dto/reinstall.dto';
 import { ShellService } from './shell/shell.service';
+import { N8nService } from './n8n/n8n.service';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 @Controller('probe')
 class ProbeController {
@@ -75,5 +78,19 @@ describe('ShellService.run: không qua shell', () => {
     const payload = '`echo PWNED`$(echo PWNED);echo PWNED';
     const { stdout } = await new ShellService().run('echo', [payload]);
     expect(stdout.trim()).toBe(payload);
+  });
+});
+
+describe('n8n: tệp cấu hình', () => {
+  it('compose không gắn /tmp của máy chủ vào container', () => {
+    const { composeContent } = (Object.create(N8nService.prototype) as any).createConfigFiles('a.example.com');
+    expect(composeContent).toContain('n8n_data:/home/node/.n8n');
+    expect(composeContent).not.toContain('/tmp:/tmp');
+  });
+  it('mọi lần ghi .env đều đặt mode 0o600', () => {
+    const src = readFileSync(join(__dirname, 'n8n', 'n8n.service.ts'), 'utf8');
+    const writes = src.match(/fs\.writeFile\((?:envPath|path\.join\(this\.instancePath, '\.env'\))[^;]*;/g) ?? [];
+    expect(writes).toHaveLength(3);
+    for (const w of writes) expect(w).toContain('mode: 0o600');
   });
 });
