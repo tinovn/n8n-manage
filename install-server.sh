@@ -37,7 +37,7 @@ EMAIL="${EMAIL:-noreply@tino.org}"
 GIT_REF="${GIT_REF:-main}"
 # IP mac dinh duoc phep goi API (ngoai localhost). Guard cung hard-code san cac
 # IP nay, ghi vao .env de de audit/sua. Truyen --ips de bo sung/thay the.
-ALLOWED_IP_RANGES="${ALLOWED_IP_RANGES:-103.130.216.5,127.0.0.1}"
+ALLOWED_IP_RANGES="${ALLOWED_IP_RANGES:-103.130.216.5,103.130.217.10,127.0.0.1}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -359,7 +359,7 @@ fi
 
 echo "Chuan bi cai n8n cho domain: $DOMAIN (port agent: $PORT)"
 
-# Cho agent service len (poll /api/n8n/status; localhost duoc bypass API key).
+# Cho agent service len (poll /api/n8n/status kem API key: agent khong con bo qua khoa cho localhost).
 echo "Cho n8n-agent san sang..."
 AGENT_READY=0
 for i in $(seq 1 30); do
@@ -392,6 +392,18 @@ curl -s -X POST "http://localhost:$PORT/api/n8n/install" \
   -d '{"domain": "'"$DOMAIN"'", "email": "'"$EMAIL"'"}'
 echo ""
 log_step "Da goi API /api/n8n/install cho $DOMAIN"
+
+# ========== 9b. Tuong lua cong agent ==========
+# Chi may chu Tino (ALLOWED_IP_RANGES, bo 127.0.0.1) goi duoc cong agent tu ngoai. Khong tu bat ufw (tranh khoa SSH cua
+# khach); ufw dang tat thi luat van duoc ghi, co hieu luc khi bat.
+if command -v ufw >/dev/null 2>&1; then
+  for ip in ${ALLOWED_IP_RANGES//,/ }; do
+    [[ "$ip" == 127.0.0.1 || "$ip" == ::1 ]] && continue
+    ufw allow from "$ip" to any port "$PORT" proto tcp >/dev/null
+  done
+  ufw deny "$PORT"/tcp >/dev/null
+  log_step "ufw: cong $PORT chi mo cho $ALLOWED_IP_RANGES"
+fi
 
 # ========== 10. Ket thuc ==========
 echo "Cai dat hoan tat!"
